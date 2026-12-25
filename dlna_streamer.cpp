@@ -309,7 +309,7 @@ send(client, hdrStr.c_str(), (int)hdrStr.size(), 0);
 if (!isHead) {
 file.seekg(startByte);
 const size_t CHUNK = 262144; // 256 KB
-std::vector buffer(CHUNK);
+std::vector<char> buffer(CHUNK);
 long long remaining = contentLength;
 while (remaining > 0 && g_serverRunning) {
 size_t toRead = (size_t)std::min((long long)CHUNK, remaining);
@@ -345,10 +345,10 @@ listen(serverSock, 8);
 while (g_serverRunning) {
 SOCKET client = accept(serverSock, nullptr, nullptr);
 if (client == INVALID_SOCKET) continue;
-std::thread(client {
-int flag = 1;
-setsockopt(client, IPPROTO_TCP, TCP_NODELAY, (char*)&flag, sizeof(flag));
-char reqBuf[4096];
+std::thread([client]() {
+    int flag = 1;
+    setsockopt(client, IPPROTO_TCP, TCP_NODELAY, (char*)&flag, sizeof(flag));
+    char reqBuf[4096];
 int r = recv(client, reqBuf, sizeof(reqBuf) - 1, 0);
 if (r <= 0) {
 closesocket(client);
