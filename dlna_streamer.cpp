@@ -311,7 +311,7 @@ static void SendHttpError(SOCKET client, int code, const char* reason) {
 static void ServeFileResponse(SOCKET client, const std::wstring& filePath,
     const std::string& contentType, const std::string& extraHeaders,
     const std::string& req, bool isHead) {
-    std::ifstream file(filePath, std::ios::binary | std::ios::ate);
+    std::ifstream file(filePath.c_str(), std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
         SendHttpError(client, 404, "Not Found");
         return;
