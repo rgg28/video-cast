@@ -376,23 +376,21 @@ closesocket(client);
 closesocket(serverSock);
 }
 void SendSoapAction(const TvDevice& dev, const std::string& action, const std::string& innerXml) {
-std::ostringstream soap;
-soap << ""
-<< "<s:Envelope xmlns:s="xmlsoap.org" "
-<< "s:encodingStyle="xmlsoap.org">"
-<< "<s:Body>"
-<< "<u:" << action << " xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">"
-<< "0"
-<< innerXml
-<< "</u:" << action << ">"
-<< "</s:Body></s:Envelope>";
-std::ostringstream headers;
-headers << "Content-Type: text/xml; charset="utf-8"\r\n"
-<< "SOAPACTION: "urn:schemas-upnp-org:service:AVTransport:1#" << action << ""\r\n";
-HttpRequest(dev.ip, dev.port, "POST", dev.controlUrl, headers.str(), soap.str());
+void SendSoapAction(const TvDevice& dev, const std::string& action, const std::string& innerXml) {
+    std::string soap =
+        R"XML(<?xml version="1.0" encoding="utf-8"?>)XML"
+        R"XML(<s:Envelope xmlns:s="http://xmlsoap.org" s:encodingStyle="http://xmlsoap.org">)XML"
+        R"XML(<s:Body><u:)XML" + action + R"XML( xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><InstanceID>0</InstanceID>)XML" +
+        innerXml +
+        R"XML(</u:)XML" + action + R"XML(></s:Body></s:Envelope>)XML";
+
+    std::string headers =
+        "Content-Type: text/xml; charset=\"utf-8\"\r\n"
+        "SOAPACTION: \"urn:schemas-upnp-org:service:AVTransport:1#" + action + "\"\r\n";
+
+    HttpRequest(dev.ip, dev.port, "POST", dev.controlUrl, headers, soap);
 }
-bool GetSelectedDevice(TvDevice& outDev) {
-int idx = (int)SendMessageW(hListTv, LB_GETCURSEL, 0, 0);
+
 if (idx < 0 || idx >= (int)g_devices.size()) return false;
 outDev = g_devices[idx];
 return true;
@@ -414,29 +412,24 @@ std::string videoUrl = baseUrl + "/video.mp4";
 std::string subUrl = baseUrl + "/subtitulo.srt";
 std::ostringstream didl;
 didl << "<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" "
-<< "xmlns:dc="purl.org" "
-<< "xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" "
-<< "xmlns:sec="sec.co.kr">"
-<< "<item id="0" parentID="-1" restricted="1">"
-<< "dc:titleVideo Stream</dc:title>"
-<< "upnp:classobject.item.videoItem</upnp:class>"
-<< "<res protocolInfo="http-get:*:video/mp4:DLNA.ORG_OP=01;DLNA.ORG_CI=0">" << videoUrl << "";
+std::string didl =
+    R"XML(<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:sec="http://sec.co.kr">)XML"
+    R"XML(<item id="0" parentID="-1" restricted="1"><dc:title>Video Stream</dc:title><upnp:class>object.item.videoItem</upnp:class>)XML"
+    R"XML(<res protocolInfo="http-get:*:video/mp4:DLNA.ORG_OP=01;DLNA.ORG_CI=0">)XML" + videoUrl + R"XML(</res>)XML";
+
 if (!g_selectedSub.empty()) {
-didl << "<res protocolInfo="http-get::text/srt:">" << subUrl << ""
-<< "<sec:CaptionInfoEx sec:type="srt">" << subUrl << "</sec:CaptionInfoEx>";
+    didl += R"XML(<res protocolInfo="http-get:*:text/srt:*">)XML" + subUrl + R"XML(</res>)XML";
+    didl += R"XML(<sec:CaptionInfoEx sec:type="srt">)XML" + subUrl + R"XML(</sec:CaptionInfoEx>)XML";
 }
-didl << "";
-std::string escapedMeta = XmlEscape(didl.str());
+didl += R"XML(</item></DIDL-Lite>)XML";
+
+std::string escapedMeta = XmlEscape(didl);
+
 SendSoapAction(dev, "Stop", "");
 SendSoapAction(dev, "SetAVTransportURI",
-"" + videoUrl + "" + escapedMeta + "");
-SendSoapAction(dev, "Play", "1");
-SetStatus(L"Transmitiendo en " + dev.friendlyName + (g_selectedSub.empty() ? L"" : L" (con subtítulos)"));
-}
-void ControlPlayback(const std::string& cmd) {
-TvDevice dev;
-if (GetSelectedDevice(dev)) {
-if (cmd == "Play") SendSoapAction(dev, "Play", "1");
+               R"XML(<CurrentURI>)XML" + videoUrl + R"XML(</CurrentURI><CurrentURIMetaData>)XML" + escapedMeta + R"XML(</CurrentURIMetaData>)XML");
+SendSoapAction(dev, "Play", R"XML(<Speed>1</Speed>)XML");
+
 else SendSoapAction(dev, cmd, "");
 }
 }
