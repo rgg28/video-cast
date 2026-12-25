@@ -1,0 +1,49 @@
+name: Build Portable DLNA Streamer
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar MinGW-w64 y Python Pillow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 python3-pil
+
+      - name: Generar icono.ico, resource.rc y código fuente
+        run: |
+          python3 - << 'EOF'
+          from PIL import Image, ImageDraw
+
+          size = 256
+          img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+          draw = ImageDraw.Draw(img)
+          draw.rounded_rectangle([16, 16, 240, 240], radius=48, fill=(24, 119, 242, 255))
+          draw.rounded_rectangle([46, 58, 210, 168], radius=16, outline=(255, 255, 255, 255), width=12)
+          draw.line([96, 188, 160, 188], fill=(255, 255, 255, 255), width=12)
+          draw.line([128, 168, 128, 188], fill=(255, 255, 255, 255), width=12)
+          draw.polygon([(112, 90), (112, 136), (154, 113)], fill=(255, 255, 255, 255))
+          img.save("icono.ico", format="ICO", sizes=[(256, 256), (64, 64), (48, 48), (32, 32), (16, 16)])
+
+          with open("resource.rc", "w") as f:
+              f.write('1 ICON "icono.ico"\n')
+          EOF
+
+      - name: Compilar recurso de icono y ejecutable portable
+        run: |
+          x86_64-w64-mingw32-windres resource.rc -O coff -o resource.res
+          x86_64-w64-mingw32-g++ dlna_streamer.cpp resource.res -o DLNA_Direct_Streamer.exe \
+            -O2 -mwindows -static -static-libgcc -static-libstdc++ \
+            -lws2_32 -lcomdlg32
+
+      - name: Subir ejecutable compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: DLNA_Direct_Streamer_Portable
+          path: DLNA_Direct_Streamer.exe
