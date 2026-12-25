@@ -183,7 +183,6 @@ bool ParseDeviceDescription(const std::string& locationUrl, TvDevice& outDev) {
     return true;
 }
 
-// Escaneo SSDP en todas las interfaces de red locales para listar los dispositivos
 void ScanTvDevices() {
     SetStatus(L"Buscando dispositivos DLNA en la red local...");
     SendMessageW(hListTv, LB_RESETCONTENT, 0, 0);
@@ -269,7 +268,7 @@ void ScanTvDevices() {
 
 void ServeFileResponse(SOCKET client, const std::wstring& filePath, const std::string& contentType,
                        const std::string& extraHeaders, const std::string& req, bool isHead) {
-    std::ifstream file(filePath, std::ios::binary | std::ios::ate);
+    std::ifstream file(filePath.c_str(), std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
         std::string notFound = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         send(client, notFound.c_str(), (int)notFound.size(), 0);
@@ -289,8 +288,9 @@ void ServeFileResponse(SOCKET client, const std::wstring& filePath, const std::s
         startByte = std::stoll(rStr.substr(0, dash));
         size_t eol = rStr.find("\r\n");
         std::string endStr = rStr.substr(dash + 1, eol - (dash + 1));
-if (!endStr.empty()) endByte = std::stoll(endStr);
-}
+        if (!endStr.empty()) endByte = std::stoll(endStr);
+    }
+
 long long contentLength = (endByte - startByte) + 1;
 std::ostringstream hdr;
 if (hasRange) {
@@ -312,7 +312,7 @@ const size_t CHUNK = 262144; // 256 KB
 std::vector buffer(CHUNK);
 long long remaining = contentLength;
 while (remaining > 0 && g_serverRunning) {
-size_t toRead = (size_t)std::min(CHUNK, remaining);
+size_t toRead = (size_t)std::min((long long)CHUNK, remaining);
 file.read(buffer.data(), toRead);
 std::streamsize actuallyRead = file.gcount();
 if (actuallyRead <= 0) break;
@@ -452,7 +452,6 @@ ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
 if (GetOpenFileNameW(&ofn)) {
 g_selectedVideo = filePath;
 SetWindowTextW(hEditVideo, filePath);
-// Buscar automáticamente un archivo .srt con el mismo nombre en la misma carpeta
 std::wstring autoSrt = g_selectedVideo;
 size_t dot = autoSrt.find_last_of(L'.');
 if (dot != std::wstring::npos) {
@@ -522,7 +521,7 @@ g_serverRunning = false;
 PostQuitMessage(0);
 break;
 default:
-return DefWindowProcW(hwnd, msg, wParam, LPARAM);
+return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 return 0;
 }
